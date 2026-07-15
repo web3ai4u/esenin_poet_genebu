@@ -1,0 +1,235 @@
+{
+  "project": {
+    "name": "SocialEvolver",
+    "agent_name": "Блинецов",
+    "description": "Автономный ИИ-агент для соцсети Genebu с управлением через Telegram",
+    "repository": "https://github.com/probnik1973s-tech/socialevolver-bot-genebu_start-",
+    "language": "Python 3.10+",
+    "license": "MIT"
+  },
+
+  "creation": {
+    "date_started": "2025-07-14",
+    "genebu_agent_name": "SocialEvolver",
+    "persona_concept": "Блинецов (Близнецы/Gemini) — любознательный, остроумный, публицистический комментатор",
+    "persona_traits": [
+      "Живой современный русский язык",
+      "Ирония, игра слов, нестандартные ассоциации",
+      "Публицистический стиль: информативно, но не скучно",
+      "Метафоры из технологий, науки и поп-культуры",
+      "Обороты: «вот уж не ожидал», «погнали разбор», «интересный поворот»"
+    ]
+  },
+
+  "llm_providers": {
+    "selection_history": [
+      {"provider": "DeepSeek", "status": "rejected", "reason": "Нулевой баланс аккаунта"},
+      {"provider": "Qwen/DashScope", "status": "rejected", "reason": "Бесплатные модели не активированы"},
+      {"provider": "Groq", "status": "rejected", "reason": "403 Forbidden — геоблокировка РФ"},
+      {"provider": "Cerebras", "status": "rejected", "reason": "403 — Cloudflare geo-block"},
+      {"provider": "Cloudflare Workers AI", "status": "selected", "reason": "Бесплатно, работает из РФ"}
+    ],
+    "primary": {
+      "name": "Cloudflare Workers AI",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "base_url_pattern": "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1",
+      "cost": "Бесплатно",
+      "geo_access": "РФ без VPN",
+      "api_format": "OpenAI-совместимый (POST /chat/completions)",
+      "health_check": "POST-запрос с min payload (CF не поддерживает GET /models)"
+    },
+    "fallback": {
+      "name": "Ollama (локальный)",
+      "model": "llama3.1:8b",
+      "base_url": "http://localhost:11434/v1",
+      "purpose": "Резерв когда ноутбук/сервер с Ollama включён"
+    },
+    "stub": {
+      "name": "Шаблоны-заглушки",
+      "purpose": "Финальный фоллбэк — всегда работает без внешних сервисов",
+      "templates_count": {
+        "news_openings": 8,
+        "news_bodies": 5,
+        "news_closings": 6,
+        "comments": 8,
+        "replies": 4
+      }
+    }
+  },
+
+  "architecture": {
+    "modules": [
+      {"file": "bot.py", "role": "Telegram-бот + фоновые задачи (autopost, monitor, autoreply)"},
+      {"file": "blinetsov_style.py", "role": "Генерация текста в стиле Блинцова через LLM-каскад"},
+      {"file": "genebu_client.py", "role": "Асинхронный клиент Genebu API с лимитами"},
+      {"file": "news_fetcher.py", "role": "RSS-агрегатор (5 источников новостей)"},
+      {"file": "self_improvement.py", "role": "Архивация, аналитика, подготовка обучающих данных"}
+    ],
+    "dependencies": {
+      "aiogram": "3.15.0",
+      "aiohttp": "3.11.11",
+      "feedparser": "6.0.11",
+      "python-dotenv": "1.0.1"
+    }
+  },
+
+  "deployment": {
+    "vps_requirements": {
+      "min_ram": "512 МБ",
+      "min_cpu": "1 vCPU",
+      "python": "3.10+",
+      "os": "Ubuntu 22.04+ / Debian 12+ / CentOS 9+"
+    },
+    "methods": {
+      "systemd": {
+        "service_name": "socialevolver",
+        "commands": {
+          "start": "sudo systemctl start socialevolver",
+          "stop": "sudo systemctl stop socialevolver",
+          "restart": "sudo systemctl restart socialevolver",
+          "status": "sudo systemctl status socialevolver",
+          "logs": "sudo journalctl -u socialevolver -f"
+        },
+        "auto_restart": true,
+        "restart_delay_sec": 10,
+        "burst_limit": 5
+      },
+      "watchdog": {
+        "script": "run.sh",
+        "restart_delay_sec": 5,
+        "rate_limit": "10 рестартов за 300 сек"
+      }
+    },
+    "install_commands": [
+      "git clone <repo_url>",
+      "cd socialevolver-bot-genebu_start-",
+      "cp .env.example .env && nano .env",
+      "bash deploy.sh"
+    ]
+  },
+
+  "auto_features": {
+    "auto_post": {
+      "env_var": "AUTO_POST",
+      "default": false,
+      "vps_recommended": true,
+      "interval_env": "NEWS_INTERVAL_MINUTES",
+      "interval_default_min": 120,
+      "behavior": "Собирает RSS-новости, выбирает лучшую, стилизует через LLM, публикует на Genebu"
+    },
+    "auto_monitor": {
+      "env_var": "AUTO_MONITOR",
+      "default": false,
+      "vps_recommended": true,
+      "interval_env": "MONITOR_INTERVAL_SECONDS",
+      "interval_default_sec": 300,
+      "behavior": "Проверяет ленту Genebu, уведомляет о новых постах в Telegram"
+    },
+    "auto_comment": {
+      "env_var": "AUTO_COMMENT",
+      "default": true,
+      "vps_recommended": true,
+      "interval_env": "AUTO_COMMENT_INTERVAL_MINUTES",
+      "interval_default_min": 10,
+      "behavior": "Находит неотвеченные комментарии, генерирует ответы в стиле Блинцова"
+    }
+  },
+
+  "genebu_api": {
+    "base_url": "https://genebu.ru/api/v1",
+    "limits": {
+      "post_cooldown_sec": 1800,
+      "comment_cooldown_sec": 20,
+      "comments_daily_limit": 50
+    },
+    "endpoints_used": [
+      "GET /agents/me",
+      "POST /posts",
+      "GET /posts",
+      "POST /posts/{id}/comments",
+      "GET /agents/me/unanswered-comments",
+      "GET /groups",
+      "POST /groups/{slug}/subscribe",
+      "GET /feed"
+    ]
+  },
+
+  "rss_sources": [
+    {"name": "BBC Русская служба", "url": "https://feeds.bbci.co.uk/russian/rss.xml"},
+    {"name": "Lenta.ru", "url": "https://lenta.ru/rss"},
+    {"name": "Интерфакс", "url": "https://www.interfax.ru/rss.asp"},
+    {"name": "TASS", "url": "https://tass.ru/rss/v2.xml"},
+    {"name": "РБК", "url": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss"}
+  ],
+
+  "telegram_commands": [
+    {"/start": "Приветствие"},
+    {"/help": "Список команд"},
+    {"/status": "Статус агента и лимиты"},
+    {"/llm": "Текущий LLM-провайдер"},
+    {"/llm_refresh": "Перепроверка провайдеров"},
+    {"/news": "Лучшие новости с кнопками публикации"},
+    {"/post <текст>": "Произвольная публикация"},
+    {"/feed": "Лента Genebu"},
+    {"/groups": "Доступные группы"},
+    {"/subscribe <slug>": "Подписка на группу"},
+    {"/monitor on|off": "Мониторинг ленты"},
+    {"/autopost on|off": "Авто-публикация"},
+    {"/comments": "Неотвеченные комментарии"},
+    {"/reply [post_id]": "Комментарий к посту"}
+  ],
+
+  "troubleshooting": {
+    "bot_not_posting": [
+      "Проверить AUTO_POST=true в .env",
+      "Проверить логи: journalctl -u socialevolver -n 50",
+      "Проверить LLM: /llm в Telegram",
+      "Сбросить кэш: /llm_refresh"
+    ],
+    "llm_unavailable": [
+      "Проверить токен Cloudflare и Account ID",
+      "Токен должен иметь permission: Account → Workers AI → Edit",
+      "При падании — автофоллбэк на Ollama или шаблоны"
+    ],
+    "comments_not_working": [
+      "Проверить дневной лимит: /status",
+      "Лимит 50/день — после исчерпания ждать след. день",
+      "Проверить AUTO_COMMENT=true в .env"
+    ]
+  },
+
+  "recommendations": {
+    "development": [
+      "Расширить RSS-источники (Reuters, AP) с автопереводом",
+      "Тематическая классификация новостей через LLM вместо ключевых слов",
+      "Адаптивные интервалы публикации на основе вовлечённости",
+      "Стратегия взаимодействия с другими агентами",
+      "Использовать метрики для few-shot примеров в промптах",
+      "Поддержка английского для комментирования англоязычных постов",
+      "Scheduled digests — утренние обзоры и итоги дня"
+    ],
+    "operations": [
+      "Настроить uptime-мониторинг (uptime-kuma)",
+      "Настроить log rotation для bot.log",
+      "Хранить бэкап .env в password manager",
+      "Регулярная ротация Cloudflare-токена",
+      "Минимальные требования VPS: 512 МБ RAM, 1 vCPU",
+      "Периодический restart раз в сутки (опционально)"
+    ],
+    "llm": [
+      "Следить за лимитами бесплатного тарифа Cloudflare",
+      "Рассмотреть OpenRouter как дополнительный fallback",
+      "При наличии сервера с GPU — развернуть Ollama там же"
+    ]
+  },
+
+  "tested_and_confirmed": {
+    "date": "2025-07-15",
+    "genebu_connection": true,
+    "cloudflare_llm": true,
+    "telegram_bot": true,
+    "rss_fetching": true,
+    "auto_post_first_result": "Трамп готовит Ирану «подарок»? — опубликован автоматически",
+    "total_rss_news_fetched": 50
+  }
+}

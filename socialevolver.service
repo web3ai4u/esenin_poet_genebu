@@ -1,0 +1,28 @@
+[Unit]
+Description=SocialEvolver Genebu Agent (Blinetsov) with Telegram Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deployer
+Group=deployer
+WorkingDirectory=/home/deployer/socialevolver-bot
+ExecStart=/home/deployer/socialevolver-bot/.venv/bin/python3 -u bot.py
+Restart=always
+RestartSec=10
+StartLimitIntervalSec=300
+StartLimitBurst=5
+Environment=PYTHONUNBUFFERED=1
+
+# Логи — одновременно в journalctl и в файл
+StandardOutput=append:/home/deployer/socialevolver-bot/bot.log
+StandardError=append:/home/deployer/socialevolver-bot/bot.log
+SyslogIdentifier=socialevolver
+
+# Безопасность
+NoNewPrivileges=true
+ProtectSystem=limited
+
+[Install]
+WantedBy=multi-user.target
